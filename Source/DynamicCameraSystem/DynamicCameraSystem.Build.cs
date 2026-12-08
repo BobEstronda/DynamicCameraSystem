@@ -39,14 +39,18 @@ public class DynamicCameraSystem : ModuleRules
 				"CoreUObject",
 				"Engine",
 				"Slate",
-				"SlateCore",
-                "UnrealEd",
-				"LevelEditor"
+				"SlateCore"
 				// ... add private dependencies that you statically link with here ...	
 			}
 			);
 		
 		
+		// Editor-only helpers (viewport pilot, transactions) are behind WITH_EDITOR; game builds must not link UnrealEd.
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "LevelEditor" });
+		}
+
 		DynamicallyLoadedModuleNames.AddRange(
 			new string[]
 			{
