@@ -56,20 +56,18 @@ void UCameraBehavior_Default::Look(const FCameraContext& Context, const float De
 		TargetYaw = TargetYaw + Look.X * LookSensitivity;
 		TargetPitch = TargetPitch + -1.f * Look.Y * LookSensitivity;
 
+		// Limits are offsets from the anchor's own rotation, so the camera starts exactly on the anchor
+		// and only looks around it. Clamping the target (not the result) keeps input from piling up past the limit.
+		if (YawLimit > 0.f)
+		{
+			TargetYaw = FMath::Clamp(TargetYaw, -YawLimit, YawLimit);
+		}
+		TargetPitch = FMath::Clamp(TargetPitch, MinPitch, MaxPitch);
+
 		CurrentYaw = DynamicCameraMath::SmoothTo(CurrentYaw, TargetYaw, DeltaTime, LookInterpSpeed);
 		CurrentPitch = DynamicCameraMath::SmoothTo(CurrentPitch, TargetPitch, DeltaTime, LookInterpSpeed);
 
-		Rotation = FRotator(Rotation.Pitch + CurrentPitch, Rotation.Yaw + CurrentYaw, 0.f);
-	}
-
-	if (YawLimit > 0.f)
-	{
-		Rotation.Yaw = FMath::Clamp(Rotation.Yaw, -YawLimit, YawLimit);
-	}
-
-	if (MinPitch < -0.f || MaxPitch > 1.f)
-	{
-		Rotation.Pitch = FMath::Clamp(Rotation.Pitch, MinPitch, MaxPitch);
+		Rotation = FRotator(FMath::Clamp(Rotation.Pitch + CurrentPitch, -89.f, 89.f), Rotation.Yaw + CurrentYaw, Rotation.Roll);
 	}
 
 	OutRotation = Rotation;
