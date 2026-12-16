@@ -66,7 +66,15 @@ void UCameraBehavior_Default::Look(const FCameraContext& Context, const float De
 		{
 			TargetYaw = FMath::Clamp(TargetYaw, -YawLimit, YawLimit);
 		}
-		TargetPitch = FMath::Clamp(TargetPitch, MinPitch, MaxPitch);
+		// MinPitch == MaxPitch (e.g. both 0) means no pitch limit, as before the limits became relative.
+		if (MinPitch < MaxPitch)
+		{
+			TargetPitch = FMath::Clamp(TargetPitch, MinPitch, MaxPitch);
+		}
+		else
+		{
+			TargetPitch = FMath::Clamp(TargetPitch, -89.f - FRotator::NormalizeAxis(Rotation.Pitch), 89.f - FRotator::NormalizeAxis(Rotation.Pitch));
+		}
 
 		CurrentYaw = DynamicCameraMath::SmoothTo(CurrentYaw, TargetYaw, DeltaTime, LookInterpSpeed);
 		CurrentPitch = DynamicCameraMath::SmoothTo(CurrentPitch, TargetPitch, DeltaTime, LookInterpSpeed);

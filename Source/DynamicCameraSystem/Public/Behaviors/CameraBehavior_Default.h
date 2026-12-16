@@ -32,13 +32,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (EditCondition = "bZoom", ClampMin = "0"))
 	float MaxDistance = 5000.f;
 
+	/** Pitch limits, in degrees from the anchor pitch. MinPitch == MaxPitch (e.g. both 0) = no limit (only +-89 world). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look", meta = (EditCondition = "!bUseControlRotation", ClampMin = "-90", ClampMax = "0"))
 	float MinPitch = -90.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look", meta = (EditCondition = "!bUseControlRotation", ClampMin = "0", ClampMax = "90"))
 	float MaxPitch = 90.f;
 
-	/** Max yaw away from the anchor direction, in degrees (each side). */
+	/** Max yaw away from the anchor direction, in degrees (each side). 0 = no limit. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Look", meta = (EditCondition = "!bUseControlRotation", ClampMin = "0", ClampMax = "360"))
 	float YawLimit = 60.f;
 
