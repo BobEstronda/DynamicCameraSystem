@@ -102,17 +102,26 @@ void UDynamicCameraSubsystem::ReleaseCamera()
 
 void UDynamicCameraSubsystem::AddLookInput(FVector2D Delta)
 {
-	ActiveBehavior->AddLookInput(Delta);
+	if (UDynamicCameraBehavior* Behavior = GetActiveBehavior())
+	{
+		Behavior->AddLookInput(Delta);
+	}
 }
 
 void UDynamicCameraSubsystem::SetMoveInput(FVector2D Axis)
 {
-	ActiveBehavior->SetMoveInput(Axis);
+	if (UDynamicCameraBehavior* Behavior = GetActiveBehavior())
+	{
+		Behavior->SetMoveInput(Axis);
+	}
 }
 
 void UDynamicCameraSubsystem::AddZoomInput(float Delta)
 {
-	ActiveBehavior->AddZoomInput(Delta);
+	if (UDynamicCameraBehavior* Behavior = GetActiveBehavior())
+	{
+		Behavior->AddZoomInput(Delta);
+	}
 }
 
 bool UDynamicCameraSubsystem::EvaluateCamera(float DeltaTime, FMinimalViewInfo& OutView)

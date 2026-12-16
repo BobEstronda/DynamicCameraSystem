@@ -21,6 +21,7 @@ void UCameraBehavior_Default::OnActivated(const FCameraContext& Context)
 {
 	TargetPivotOffset = FVector::ZeroVector;
 	CurrentPivotOffset = FVector::ZeroVector;
+	bFOVInitialised = false;
 
 	CalcDistance();
 }
@@ -53,8 +54,11 @@ void UCameraBehavior_Default::Look(const FCameraContext& Context, const float De
 	{
 		const FVector2D Look = ConsumeLookInput();
 
-		TargetYaw = TargetYaw + Look.X * LookSensitivity;
-		TargetPitch = TargetPitch + -1.f * Look.Y * LookSensitivity;
+		// Zoomed in (narrow FOV), the same drag turns less, so the scene keeps moving with the mouse.
+		const float LookScale = GetLookScale();
+
+		TargetYaw = TargetYaw + Look.X * LookSensitivity * LookScale;
+		TargetPitch = TargetPitch + -1.f * Look.Y * LookSensitivity * LookScale;
 
 		// Limits are offsets from the anchor's own rotation, so the camera starts exactly on the anchor
 		// and only looks around it. Clamping the target (not the result) keeps input from piling up past the limit.
@@ -62,7 +66,15 @@ void UCameraBehavior_Default::Look(const FCameraContext& Context, const float De
 		{
 			TargetYaw = FMath::Clamp(TargetYaw, -YawLimit, YawLimit);
 		}
-		TargetPitch = FMath::Clamp(TargetPitch, MinPitch, MaxPitch);
+		// MinPitch == MaxPitch (e.g. both 0) means no pitch limit, as before the limits became relative.
+		if (MinPitch < MaxPitch)
+		{
+			TargetPitch = FMath::Clamp(TargetPitch, MinPitch, MaxPitch);
+		}
+		else
+		{
+			TargetPitch = FMath::Clamp(TargetPitch, -89.f - FRotator::NormalizeAxis(Rotation.Pitch), 89.f - FRotator::NormalizeAxis(Rotation.Pitch));
+		}
 
 		CurrentYaw = DynamicCameraMath::SmoothTo(CurrentYaw, TargetYaw, DeltaTime, LookInterpSpeed);
 		CurrentPitch = DynamicCameraMath::SmoothTo(CurrentPitch, TargetPitch, DeltaTime, LookInterpSpeed);
@@ -150,7 +162,26 @@ void UCameraBehavior_Default::Move(const FCameraContext& Context, const float De
 
 void UCameraBehavior_Default::ApplyZoom(const float DeltaTime, FMinimalViewInfo& InOutView)
 {
-	if (bZoom)
+	if (bZoom && bZoomFOV)
+	{
+		const float Zoom = ConsumeZoomInput();
+		const float MaxFOVClamped = FMath::Max(MinFOV, MaxFOV);
+		if (!bFOVInitialised)
+		{
+			// Start from the CameraData lens.
+			TargetFOV = CurrentFOV = FMath::Clamp(InOutView.FOV, MinFOV, MaxFOVClamped);
+			bFOVInitialised = true;
+		}
+
+		TargetFOV = FMath::Clamp(TargetFOV - Zoom * FOVZoomSpeed, MinFOV, MaxFOVClamped);
+
+		CurrentFOV = (ZoomInterpSpeed > 0.f)
+			? DynamicCameraMath::SmoothTo(CurrentFOV, TargetFOV, DeltaTime, ZoomInterpSpeed)
+			: TargetFOV;
+
+		InOutView.FOV = CurrentFOV;
+	}
+	else if (bZoom)
 	{
 		const float Zoom = ConsumeZoomInput();
 

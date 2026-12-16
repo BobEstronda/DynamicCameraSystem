@@ -27,6 +27,13 @@ class DYNAMICCAMERASYSTEM_API UDynamicCameraBehavior : public UObject
 public:
 	virtual ECameraControlMode GetControlMode() const { return ECameraControlMode::FollowTarget; }
 
+	// True when the view follows the player controller rotation: look input must turn the controller, not this behavior.
+	virtual bool UsesControlRotation() const { return false; }
+
+	// Multiplier for look input (below 1 when zoomed in, so a drag turns the view less). Also applied by the input code
+	// to the controller rotation when UsesControlRotation.
+	virtual float GetLookScale() const { return 1.f; }
+
 	// Called once when the owning profile becomes active. Initialise runtime state from the anchor here.
 	virtual void OnActivated(const FCameraContext& Context) {}
 	virtual void OnDeactivated() {}

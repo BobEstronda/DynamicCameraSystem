@@ -28,6 +28,7 @@ public:
 	bool bLockRoll = true;
 
 	virtual ECameraControlMode GetControlMode() const override { return ECameraControlMode::FollowTarget; }
+	virtual bool UsesControlRotation() const override { return bUseControlRotation; }
 	virtual void Evaluate(const FCameraContext& Context, float DeltaTime, FMinimalViewInfo& InOutView) override;
 
 };
