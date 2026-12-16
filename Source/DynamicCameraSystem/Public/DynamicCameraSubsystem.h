@@ -62,6 +62,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Camera")
 	ADynamicCameraActor* GetCameraActor() const { return CameraActor; }
 
+	// Runtime copy of the active CameraData's behavior (null when no anchor is active).
+	UFUNCTION(BlueprintPure, Category = "Camera")
+	UDynamicCameraBehavior* GetActiveBehavior() const { return ActiveAnchor.IsValid() ? ActiveBehavior.Get() : nullptr; }
+
 	UPROPERTY(BlueprintAssignable, Category = "Camera")
 	FDynamicCameraChangedSignature OnCameraChanged;
 
