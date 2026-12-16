@@ -21,6 +21,7 @@ void UCameraBehavior_Default::OnActivated(const FCameraContext& Context)
 {
 	TargetPivotOffset = FVector::ZeroVector;
 	CurrentPivotOffset = FVector::ZeroVector;
+	bFOVInitialised = false;
 
 	CalcDistance();
 }
@@ -41,7 +42,15 @@ void UCameraBehavior_Default::CalcDistance()
 
 void UCameraBehavior_Default::Look(const FCameraContext& Context, const float DeltaTime, FRotator& OutRotation)
 {
-	FRotator Rotation = Context.AnchorTransform.Rotator();
+	const FRotator AnchorRotation = Context.AnchorTransform.Rotator();
+	const float AnchorYaw = FRotator::NormalizeAxis(AnchorRotation.Yaw);
+	const float AnchorPitch = FRotator::NormalizeAxis(AnchorRotation.Pitch);
+
+	// YawLimit is relative to the anchor direction (a room camera can face any way); the pitch limits are world pitch.
+	const bool bClampYaw = YawLimit > 0.f && YawLimit < 180.f;
+	const bool bClampPitch = MinPitch < -0.f || MaxPitch > 1.f;
+
+	FRotator Rotation = AnchorRotation;
 	if (bUseControlRotation)
 	{
 		if (const APlayerController* PC = Context.PlayerController.Get())
@@ -53,23 +62,38 @@ void UCameraBehavior_Default::Look(const FCameraContext& Context, const float De
 	{
 		const FVector2D Look = ConsumeLookInput();
 
-		TargetYaw = TargetYaw + Look.X * LookSensitivity;
-		TargetPitch = TargetPitch + -1.f * Look.Y * LookSensitivity;
+		// Zoomed in (narrow FOV), the same drag turns less, so the scene keeps moving with the mouse.
+		const float FOVScale = GetLookScale();
+
+		TargetYaw = TargetYaw + Look.X * LookSensitivity * FOVScale;
+		TargetPitch = TargetPitch + -1.f * Look.Y * LookSensitivity * FOVScale;
+
+		// Clamp the targets too, so dragging past a limit does not pile up input that must be undone first.
+		if (bClampYaw)
+		{
+			TargetYaw = FMath::Clamp(TargetYaw, -YawLimit, YawLimit);
+		}
+		if (bClampPitch)
+		{
+			const float MinOffset = MinPitch - AnchorPitch;
+			TargetPitch = FMath::Clamp(TargetPitch, MinOffset, FMath::Max(MinOffset, MaxPitch - AnchorPitch));
+		}
 
 		CurrentYaw = DynamicCameraMath::SmoothTo(CurrentYaw, TargetYaw, DeltaTime, LookInterpSpeed);
 		CurrentPitch = DynamicCameraMath::SmoothTo(CurrentPitch, TargetPitch, DeltaTime, LookInterpSpeed);
 
-		Rotation = FRotator(Rotation.Pitch + CurrentPitch, Rotation.Yaw + CurrentYaw, 0.f);
+		Rotation = FRotator(AnchorPitch + CurrentPitch, AnchorYaw + CurrentYaw, 0.f);
 	}
 
-	if (YawLimit > 0.f)
+	if (bClampYaw)
 	{
-		Rotation.Yaw = FMath::Clamp(Rotation.Yaw, -YawLimit, YawLimit);
+		const float YawOffset = FRotator::NormalizeAxis(Rotation.Yaw - AnchorYaw);
+		Rotation.Yaw = AnchorYaw + FMath::Clamp(YawOffset, -YawLimit, YawLimit);
 	}
 
-	if (MinPitch < -0.f || MaxPitch > 1.f)
+	if (bClampPitch)
 	{
-		Rotation.Pitch = FMath::Clamp(Rotation.Pitch, MinPitch, MaxPitch);
+		Rotation.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Rotation.Pitch), MinPitch, MaxPitch);
 	}
 
 	OutRotation = Rotation;
@@ -152,7 +176,26 @@ void UCameraBehavior_Default::Move(const FCameraContext& Context, const float De
 
 void UCameraBehavior_Default::ApplyZoom(const float DeltaTime, FMinimalViewInfo& InOutView)
 {
-	if (bZoom)
+	if (bZoom && bZoomFOV)
+	{
+		const float Zoom = ConsumeZoomInput();
+		const float MaxFOVClamped = FMath::Max(MinFOV, MaxFOV);
+		if (!bFOVInitialised)
+		{
+			// Start from the CameraData lens.
+			TargetFOV = CurrentFOV = FMath::Clamp(InOutView.FOV, MinFOV, MaxFOVClamped);
+			bFOVInitialised = true;
+		}
+
+		TargetFOV = FMath::Clamp(TargetFOV - Zoom * FOVZoomSpeed, MinFOV, MaxFOVClamped);
+
+		CurrentFOV = (ZoomInterpSpeed > 0.f)
+			? DynamicCameraMath::SmoothTo(CurrentFOV, TargetFOV, DeltaTime, ZoomInterpSpeed)
+			: TargetFOV;
+
+		InOutView.FOV = CurrentFOV;
+	}
+	else if (bZoom)
 	{
 		const float Zoom = ConsumeZoomInput();
 
